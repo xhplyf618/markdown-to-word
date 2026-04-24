@@ -47,15 +47,15 @@ header{display:flex;align-items:center;gap:10px;padding:11px 20px;
   border-radius:20px;cursor:pointer;transition:all .15s}
 .t-btn.on,.t-btn:hover{border-color:var(--accent);color:var(--accent);background:var(--adim)}
 
-main{flex:1;display:grid;grid-template-columns:1fr 344px;
-  gap:14px;padding:14px 18px;max-width:1440px;margin:0 auto;width:100%}
+main{flex:1;display:flex;flex-direction:row;
+  padding:14px 18px;max-width:1440px;margin:0 auto;width:100%;gap:0;overflow:hidden}
 
-.lp{display:flex;flex-direction:column;gap:7px}
+.lp{display:flex;flex-direction:column;gap:7px;flex:1;min-width:200px;padding-right:7px}
 .p-label{font-size:10.5px;color:var(--muted);letter-spacing:.07em;text-transform:uppercase;
   font-weight:500;display:flex;align-items:center;gap:5px}
 .p-label::before{content:'';display:inline-block;width:3px;height:11px;
   background:var(--accent);border-radius:2px}
-textarea#mdin{flex:1;min-height:calc(100vh - 185px);
+textarea#mdin{flex:1;min-height:300px;
   background:var(--panel);border:1px solid var(--bd);border-radius:10px;
   color:var(--text);font-family:'Consolas','Cascadia Code','Courier New',monospace;
   font-size:13px;line-height:1.7;padding:16px 18px;resize:vertical;outline:none;
@@ -65,7 +65,8 @@ textarea#mdin:focus{border-color:color-mix(in srgb,var(--accent) 55%,transparent
 textarea#mdin::placeholder{color:var(--muted);font-family:'Microsoft YaHei',sans-serif;font-size:12.5px}
 
 .rp{display:flex;flex-direction:column;gap:10px;
-  overflow-y:auto;max-height:calc(100vh - 118px);padding-right:1px}
+  overflow-y:auto;max-height:calc(100vh - 118px);
+  width:344px;min-width:220px;max-width:560px;flex-shrink:0;padding-left:7px}
 
 .mode-sw{display:grid;grid-template-columns:1fr 1fr;
   background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:3px;gap:3px}
@@ -169,11 +170,14 @@ textarea#mdin::placeholder{color:var(--muted);font-family:'Microsoft YaHei',sans
 
 .cmb{position:relative}
 .cmb input{padding-right:28px!important}
-.cmb-btn{position:absolute;right:0;top:0;height:100%;width:26px;border:none;background:transparent;
-  color:var(--muted);cursor:pointer;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0}
-.cmb-btn:hover{color:var(--accent)}
-.cmb-drop{display:none;position:absolute;top:calc(100% + 2px);left:0;right:0;
-  max-height:192px;overflow-y:auto;z-index:200;
+.cmb-btn{position:absolute;right:0;top:0;height:100%;width:32px;border:none;
+  border-left:1px solid var(--bd);background:transparent;
+  color:var(--muted);cursor:pointer;font-size:13px;display:flex;align-items:center;
+  justify-content:center;padding:0;border-radius:0 6px 6px 0;transition:all .15s}
+.cmb-btn:hover{color:var(--accent);background:var(--adim)}
+.cmb-drop{display:none;position:absolute;top:calc(100% + 2px);left:0;
+  min-width:100%;width:max-content;
+  max-height:220px;overflow-y:auto;z-index:200;
   background:var(--panel);border:1px solid var(--accent);border-radius:7px;
   box-shadow:0 6px 18px var(--shadow)}
 .cmb-drop.open{display:block}
@@ -205,6 +209,13 @@ textarea#mdin::placeholder{color:var(--muted);font-family:'Microsoft YaHei',sans
 .mo-cancel{background:transparent;border:1px solid var(--bd);color:var(--muted)}
 .mo-cancel:hover{border-color:var(--accent);color:var(--accent)}
 
+.divider{width:6px;cursor:col-resize;background:transparent;
+  flex-shrink:0;position:relative;transition:background .15s;user-select:none}
+.divider::after{content:'';position:absolute;top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  width:2px;height:48px;background:var(--bd);border-radius:2px;transition:background .15s}
+.divider:hover::after,.divider.dragging::after{background:var(--accent)}
+.divider:hover,.divider.dragging{background:var(--adim)}
 footer{text-align:center;padding:11px;font-size:11px;color:var(--muted);
   border-top:1px solid var(--bd);background:var(--panel);transition:background .25s}
 footer b{color:var(--accent);font-weight:600}
@@ -236,7 +247,8 @@ footer b{color:var(--accent);font-weight:600}
 ★ 本工具完全在浏览器本地运行，内容不会上传至任何服务器"></textarea>
   </div>
 
-  <div class="rp">
+  <div class="divider" id="divider"></div>
+  <div class="rp" id="rpanel">
     <div class="mode-sw">
       <button class="m-btn on" id="mb-tpl"   onclick="setMode('tpl')">📋 模板模式</button>
       <button class="m-btn"    id="mb-clean" onclick="setMode('clean')">✨ 净化模式</button>
@@ -943,6 +955,42 @@ function init() {
     if (e.key === 'Enter')  confirmSave();
     if (e.key === 'Escape') closeOvDirect();
   });
+
+  // ── 拖拽分隔条 ──────────────────────────────────────────────────────────
+  const divider = document.getElementById('divider');
+  const rp      = document.getElementById('rpanel');
+  const mainEl  = document.querySelector('main');
+  let isDragging = false, startX = 0, startW = 0;
+
+  // 恢复保存的右侧宽度
+  const savedW = parseInt(localStorage.getItem('laoliuAI_rpWidth'));
+  if (savedW && savedW >= 220 && savedW <= 560) rp.style.width = savedW + 'px';
+
+  divider.addEventListener('mousedown', e => {
+    isDragging = true;
+    startX = e.clientX;
+    startW = rp.offsetWidth;
+    divider.classList.add('dragging');
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', e => {
+    if (!isDragging) return;
+    const delta = startX - e.clientX; // 向左拖 = 右侧变宽
+    const newW  = Math.max(220, Math.min(560, startW + delta));
+    rp.style.width = newW + 'px';
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (!isDragging) return;
+    isDragging = false;
+    divider.classList.remove('dragging');
+    document.body.style.cursor = '';
+    document.body.style.userSelect = '';
+    localStorage.setItem('laoliuAI_rpWidth', rp.offsetWidth);
+  });
 }
 
 function setTheme(t) {
@@ -1210,9 +1258,11 @@ async function handleUpload(ev) {
 
     // 标题（直接读优先，没有则走继承链）
     function setH(fid,sid,bid,st){
-      const font=dFont(st)||resolve(st,dFont);
-      const size=dSize(st)||resolve(st,dSize);
-      const bold=dBold(st);
+      const font = dFont(st) || resolve(st,dFont);
+      // 字号：先读直接属性，再走继承链，最后兜底 docDefaults
+      // 某些模板（公文类）标题字号完全继承自 docDefaults，样式里无 sz 元素
+      const size = dSize(st) || resolve(st,dSize) || ddSize();
+      const bold = dBold(st);
       if(font) setF(fid,font);
       if(size) setF(sid,ptToName(size));
       if(bold !== undefined){ document.getElementById(bid).checked=bold; hits++; }
